@@ -24,7 +24,9 @@
       select.status-select { padding: 8px 4px; font-size: 13.5px; max-width: 110px; }
 
       .modal-content { width: 95% !important; padding: 18px; max-height: 90vh; }
-      .sub-tab-btn { padding: 8px 12px; font-size: 13px; flex: 1; text-align: center; }
+      .sub-tab-btn { padding: 8px 10px; font-size: 13px; flex: 1; text-align: center; }
+      .filter-pill-group { gap: 6px; }
+      .filter-pill { flex: 1 1 45%; text-align: center; padding: 8px 6px; font-size: 13px; }
     }
 
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; margin: 20px; background-color: #f4f6f9; color: #333; }
@@ -42,6 +44,7 @@
     }
     button { padding: 10px 18px; background-color: #007bff; color: white; border: none; border-radius: 6px; font-size: 15px; font-weight: bold; cursor: pointer; }
     button:hover { background-color: #0056b3; }
+    button:disabled { background-color: #adb5bd; cursor: not-allowed; opacity: 0.75; }
     button.btn-danger { background-color: #dc3545; }
     button.btn-danger:hover { background-color: #bd2130; }
     button.btn-secondary { background-color: #6c757d; }
@@ -61,6 +64,22 @@
     .sub-tabs { display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 2px solid #dee2e6; }
     .sub-tab-btn { padding: 10px 20px; background: #f8f9fa; border: 1px solid #dee2e6; border-bottom: none; cursor: pointer; border-radius: 6px 6px 0 0; font-weight: bold; color: #495057; }
     .sub-tab-btn.active { background: #007bff; color: white; border-color: #007bff; }
+
+    /* 學生端快速篩選膠囊按鈕樣式 */
+    .filter-pill-group { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 15px; }
+    .filter-pill { padding: 8px 14px; border-radius: 20px; border: 1px solid #ced4da; background: #fff; color: #495057; font-size: 14px; font-weight: bold; cursor: pointer; transition: all 0.15s; }
+    .filter-pill:hover { background: #e9ecef; }
+    .filter-pill.active-all { background: #007bff; color: #fff; border-color: #007bff; }
+    .filter-pill.active-unsub { background: #dc3545; color: #fff; border-color: #dc3545; }
+    .filter-pill.active-sub { background: #28a745; color: #fff; border-color: #28a745; }
+    .filter-pill.active-other { background: #6c757d; color: #fff; border-color: #6c757d; }
+    .count-badge { display: inline-block; padding: 1px 7px; border-radius: 10px; font-size: 12px; margin-left: 4px; background: rgba(0,0,0,0.12); }
+
+    .subject-tag { display: inline-block; padding: 2px 8px; border-radius: 4px; background: #e7f1ff; color: #0056b3; font-size: 12.5px; font-weight: bold; }
+
+    /* 學生端分頁列 */
+    .student-pagination { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; padding: 10px 14px; background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 6px; }
+    .student-pagination button { padding: 6px 14px; font-size: 13.5px; }
     
     .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; gap: 10px; flex-wrap: wrap; }
     .toolbar input, .toolbar select { width: 220px; margin: 0; }
@@ -108,28 +127,51 @@
   <div id="loading">資料處理中，請稍候...</div>
   <div id="msg" class="error"></div>
 
-  <!-- 1. 個人成績查詢介面 -->
-  <div id="studentView" style="display:none; max-width:600px; margin:0 auto;">
+  <!-- 1. 個人成績查詢介面（整合式作業總覽與快速篩選） -->
+  <div id="studentView" style="display:none; max-width:750px; margin:0 auto;">
     <div class="user-card" id="userInfo"></div>
-    
-    <div class="form-group">
-      <label for="subjectSelect">請選擇查詢科目：</label>
-      <select id="subjectSelect" onchange="renderStudentDetails()">
-        <option value="">-- 請選擇科目 --</option>
-      </select>
-    </div>
 
-    <div id="studentDetailContainer" style="display:none;">
-      <h3 id="selectedSubjectTitle" style="color:#007bff; margin-top:20px;"></h3>
-      <table>
-        <thead>
-          <tr>
-            <th style="text-align:left;">作業 / 評量項目</th>
-            <th style="text-align:left;">繳交狀態 / 分數</th>
-          </tr>
-        </thead>
-        <tbody id="studentDetailTableBody"></tbody>
-      </table>
+    <div id="studentOverviewSection">
+      <div class="filter-pill-group">
+        <button class="filter-pill active-all" id="pillAll" onclick="setStudentStatusFilter('all')">
+          全部項目 <span class="count-badge" id="cntAll">0</span>
+        </button>
+        <button class="filter-pill" id="pillUnsubmitted" onclick="setStudentStatusFilter('unsubmitted')">
+          🚨 未交 / 缺交 / 遲交 <span class="count-badge" id="cntUnsub">0</span>
+        </button>
+        <button class="filter-pill" id="pillSubmitted" onclick="setStudentStatusFilter('submitted')">
+          ✅ 已交 <span class="count-badge" id="cntSub">0</span>
+        </button>
+        <button class="filter-pill" id="pillOther" onclick="setStudentStatusFilter('other')">
+          📝 請假 / 未紀錄 / 分數 <span class="count-badge" id="cntOther">0</span>
+        </button>
+      </div>
+
+      <div class="form-group" style="margin-bottom: 12px;">
+        <select id="overviewSubjectFilter" onchange="onStudentSubjectChange()">
+          <option value="ALL">篩選科目：顯示全部科目</option>
+        </select>
+      </div>
+
+      <div class="table-container">
+        <table style="min-width: 100%;">
+          <thead>
+            <tr>
+              <th style="text-align:left; width: 26%;">科目</th>
+              <th style="text-align:left; width: 48%;">作業 / 評量項目</th>
+              <th style="text-align:left; width: 26%;">繳交狀態 / 分數</th>
+            </tr>
+          </thead>
+          <tbody id="studentOverviewTableBody"></tbody>
+        </table>
+      </div>
+
+      <!-- 學生端分頁控制列 (超過 6 筆時自動顯示) -->
+      <div class="student-pagination" id="studentPaginationBar" style="display:none;">
+        <button class="btn-secondary" id="stuPrevPageBtn" onclick="changeStudentPage(-1)">◀ 上一頁</button>
+        <span id="stuPageInfo" style="font-weight:bold; font-size:14px; color:#2c3e50;">第 1 / 1 頁</span>
+        <button class="btn-secondary" id="stuNextPageBtn" onclick="changeStudentPage(1)">下一頁 ▶</button>
+      </div>
     </div>
 
     <button onclick="logout()" style="margin-top:25px; width:100%; background-color:#6c757d;">登出系統</button>
@@ -293,6 +335,11 @@
   var itemsPerPage = 2;
   var fullHwDetails = null;
 
+  // 學生端篩選狀態與分頁參數
+  var studentFilterStatus = 'all';
+  var studentCurrentPage = 0;
+  var studentItemsPerPage = 6;
+
   function cleanGasUrl(url) {
     if (!url) return "";
     return url.trim().replace(/\/u\/\d+\//, '/');
@@ -387,18 +434,21 @@
         <strong>座號：</strong> ${currentUser.seatNo} &nbsp;|&nbsp; 
         <strong>姓名：</strong> ${currentUser.name}
       `;
-      var select = document.getElementById('subjectSelect');
-      select.innerHTML = '<option value="">-- 請選擇科目 --</option>';
-      globalSubjects.forEach((sub, idx) => {
+
+      // 初始化總覽科目篩選下拉選單
+      var overviewSelect = document.getElementById('overviewSubjectFilter');
+      overviewSelect.innerHTML = '<option value="ALL">篩選科目：顯示全部科目</option>';
+
+      globalSubjects.forEach(sub => {
         var opt = document.createElement('option');
-        opt.value = idx;
-        opt.textContent = sub.title;
-        select.appendChild(opt);
+        opt.value = sub.title;
+        opt.textContent = "科目：" + sub.title;
+        overviewSelect.appendChild(opt);
       });
 
-      select.value = ""; 
-      document.getElementById('studentDetailContainer').style.display = 'none';
-      document.getElementById('studentDetailTableBody').innerHTML = '';
+      overviewSelect.value = "ALL";
+      studentCurrentPage = 0;
+      setStudentStatusFilter('all');
 
       if (currentUser.role === 'assistant') {
         var btn = document.getElementById('switchModeBtn');
@@ -430,6 +480,124 @@
     });
   }
 
+  // 分類作業狀態輔助函式
+  function classifyHomeworkStatus(status) {
+    var unsubmittedKeywords = ['待補交', '待補考', '未交', '缺交', '遲交'];
+    if (status === '已交') return 'submitted';
+    if (unsubmittedKeywords.includes(status)) return 'unsubmitted';
+    return 'other';
+  }
+
+  // 設定學生篩選按鈕狀態並重置回第一頁（最近 6 筆）
+  function setStudentStatusFilter(statusType) {
+    studentFilterStatus = statusType;
+    studentCurrentPage = 0;
+
+    document.getElementById('pillAll').className = 'filter-pill' + (statusType === 'all' ? ' active-all' : '');
+    document.getElementById('pillUnsubmitted').className = 'filter-pill' + (statusType === 'unsubmitted' ? ' active-unsub' : '');
+    document.getElementById('pillSubmitted').className = 'filter-pill' + (statusType === 'submitted' ? ' active-sub' : '');
+    document.getElementById('pillOther').className = 'filter-pill' + (statusType === 'other' ? ' active-other' : '');
+
+    renderStudentOverview();
+  }
+
+  // 切換科目下拉選單時重置回第一頁
+  function onStudentSubjectChange() {
+    studentCurrentPage = 0;
+    renderStudentOverview();
+  }
+
+  // 學生端翻頁操作
+  function changeStudentPage(direction) {
+    studentCurrentPage += direction;
+    if (studentCurrentPage < 0) studentCurrentPage = 0;
+    renderStudentOverview();
+  }
+
+  // 渲染跨科目作業總覽與快速篩選結果（最新資料優先 + 每頁最多 6 筆）
+  function renderStudentOverview() {
+    var tbody = document.getElementById('studentOverviewTableBody');
+    var selectedSubjectName = document.getElementById('overviewSubjectFilter').value;
+    var paginationBar = document.getElementById('studentPaginationBar');
+    tbody.innerHTML = '';
+
+    var cntAll = 0, cntUnsub = 0, cntSub = 0, cntOther = 0;
+    var filteredRows = [];
+
+    globalSubjects.forEach(sub => {
+      if (selectedSubjectName !== 'ALL' && sub.title !== selectedSubjectName) return;
+
+      // 將各科作業反轉，確保最近新增（試算表最右側）的作業排在最前面
+      var reversedItems = sub.items.slice().reverse();
+
+      reversedItems.forEach(item => {
+        var category = classifyHomeworkStatus(item.status);
+        cntAll++;
+        if (category === 'unsubmitted') cntUnsub++;
+        else if (category === 'submitted') cntSub++;
+        else cntOther++;
+
+        if (studentFilterStatus === 'all' || studentFilterStatus === category) {
+          filteredRows.push({
+            subjectTitle: sub.title,
+            itemName: item.itemName,
+            status: item.status,
+            category: category
+          });
+        }
+      });
+    });
+
+    // 更新各分類數量徽章
+    document.getElementById('cntAll').innerText = cntAll;
+    document.getElementById('cntUnsub').innerText = cntUnsub;
+    document.getElementById('cntSub').innerText = cntSub;
+    document.getElementById('cntOther').innerText = cntOther;
+
+    if (filteredRows.length === 0) {
+      paginationBar.style.display = 'none';
+      var emptyMsg = studentFilterStatus === 'unsubmitted'
+        ? '🎉 太棒了！目前沒有任何未交或缺交的作業！'
+        : '查無符合篩選條件的作業項目';
+      tbody.innerHTML = `<tr><td colspan="3" style="text-align:center; padding: 20px; color: #6c757d;">${emptyMsg}</td></tr>`;
+      return;
+    }
+
+    // 計算分頁範圍（每頁最多 6 筆）
+    var totalPages = Math.ceil(filteredRows.length / studentItemsPerPage);
+    if (studentCurrentPage >= totalPages) studentCurrentPage = totalPages - 1;
+    if (studentCurrentPage < 0) studentCurrentPage = 0;
+
+    var startIdx = studentCurrentPage * studentItemsPerPage;
+    var endIdx = Math.min(startIdx + studentItemsPerPage, filteredRows.length);
+    var pageRows = filteredRows.slice(startIdx, endIdx);
+
+    // 超過 6 筆才顯示翻頁控制列
+    if (totalPages > 1) {
+      paginationBar.style.display = 'flex';
+      document.getElementById('stuPageInfo').innerText = `第 ${studentCurrentPage + 1} / ${totalPages} 頁（共 ${filteredRows.length} 筆）`;
+      document.getElementById('stuPrevPageBtn').disabled = (studentCurrentPage === 0);
+      document.getElementById('stuNextPageBtn').disabled = (studentCurrentPage === totalPages - 1);
+    } else {
+      paginationBar.style.display = 'none';
+    }
+
+    pageRows.forEach(row => {
+      var tr = document.createElement('tr');
+      var statusClass = '';
+      if (row.category === 'submitted') statusClass = 'class="badge-ok"';
+      else if (row.category === 'unsubmitted') statusClass = 'class="badge-wait"';
+      else if (row.status === '未紀錄') statusClass = 'class="badge-none"';
+
+      tr.innerHTML = `
+        <td style="text-align:left;"><span class="subject-tag">${row.subjectTitle}</span></td>
+        <td style="text-align:left;">${row.itemName}</td>
+        <td style="text-align:left;" ${statusClass}>${row.status}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
   function toggleAssistantView() {
     isAssistantInAdminView = !isAssistantInAdminView;
     var btn = document.getElementById('switchModeBtn');
@@ -444,40 +612,6 @@
       document.getElementById('adminView').style.display = 'none';
       document.getElementById('studentView').style.display = 'block';
     }
-  }
-
-  function renderStudentDetails() {
-    var idx = document.getElementById('subjectSelect').value;
-    var container = document.getElementById('studentDetailContainer');
-    var tbody = document.getElementById('studentDetailTableBody');
-    
-    if (idx === '') {
-      container.style.display = 'none';
-      return;
-    }
-    
-    var selectedSubject = globalSubjects[idx];
-    document.getElementById('selectedSubjectTitle').innerText = selectedSubject.title;
-    
-    tbody.innerHTML = '';
-    if (selectedSubject.items.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="2" style="text-align:center;">此科目暫無作業/評量項目資料</td></tr>';
-    } else {
-      selectedSubject.items.forEach(item => {
-        var tr = document.createElement('tr');
-        var statusClass = '';
-        if (item.status === '已交') statusClass = 'class="badge-ok"';
-        else if (['待補交', '待補考', '未交', '缺交', '遲交'].includes(item.status)) statusClass = 'class="badge-wait"';
-        else if (item.status === '未紀錄') statusClass = 'class="badge-none"';
-        
-        tr.innerHTML = `
-          <td style="text-align:left;">${item.itemName}</td>
-          <td style="text-align:left;" ${statusClass}>${item.status}</td>
-        `;
-        tbody.appendChild(tr);
-      });
-    }
-    container.style.display = 'block';
   }
 
   async function exportToExcel() {
@@ -580,15 +714,15 @@
     document.getElementById('studentView').style.display = 'none';
     document.getElementById('adminView').style.display = 'none';
     document.getElementById('switchModeBtn').style.display = 'none';
+    document.getElementById('studentPaginationBar').style.display = 'none';
     
-    document.getElementById('subjectSelect').value = "";
-    document.getElementById('studentDetailContainer').style.display = 'none';
-    document.getElementById('studentDetailTableBody').innerHTML = '';
+    document.getElementById('studentOverviewTableBody').innerHTML = '';
 
     document.getElementById('account').value = '';
     document.getElementById('password').value = '';
     currentUser = null;
     globalSubjects = [];
+    studentCurrentPage = 0;
     setMsg('');
     updateTitleHeader(globalSysClassName);
   }
@@ -673,7 +807,6 @@
     });
   }
 
-  // 渲染作業管理表格 (修正 DOM 節點事件綁定與按鈕群組)
   function renderHomeworkTable() {
     if (!fullHwDetails) return;
 
@@ -716,25 +849,21 @@
       var btnGroup = document.createElement('span');
       btnGroup.className = 'header-btn-group';
 
-      // ✏️ 修改按鈕
       var btnEdit = document.createElement('button');
       btnEdit.className = 'btn-secondary btn-sm';
       btnEdit.title = '修改作業名稱';
       btnEdit.innerText = '✏️';
 
-      // 📧 單項催繳按鈕
       var btnMail = document.createElement('button');
       btnMail.className = 'btn-warning btn-sm';
       btnMail.title = '寄信催繳此作業未交/缺交同學';
       btnMail.innerText = '📧';
 
-      // ✕ 刪除按鈕
       var btnDel = document.createElement('button');
       btnDel.className = 'btn-danger btn-sm';
       btnDel.title = '刪除此作業欄位';
       btnDel.innerText = '✕';
 
-      // 使用閉包綁定獨立事件，避免動態 String 轉義失效
       (function(colIdx, title) {
         btnEdit.onclick = function() { renameHomeworkColumn(colIdx, title); };
         btnMail.onclick = function() { sendSingleHomeworkEmail(colIdx, title); };
@@ -901,7 +1030,6 @@
     });
   }
 
-  // 📧 單項作業催繳 Email
   function sendSingleHomeworkEmail(colIndex, hwTitle) {
     if (!currentSheetName) return alert("請先選擇科目！");
     if (!confirm(`確定要立刻寄信催繳「${hwTitle}」未交/缺交的同學嗎？`)) return;
@@ -930,7 +1058,6 @@
     });
   }
 
-  // 📧 全科一鍵催繳 Email
   function sendBatchOverdueEmail() {
     if (!currentSheetName) return alert("請先選擇科目！");
     if (!confirm(`確定要一次寄發 Email 催繳【${currentSheetName}】所有未交與缺交作業的同學嗎？`)) return;
